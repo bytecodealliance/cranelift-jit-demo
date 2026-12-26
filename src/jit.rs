@@ -1,10 +1,12 @@
 use crate::frontend::*;
 use cranelift::codegen::ir::BlockArg;
 use cranelift::prelude::*;
+use cranelift_codegen::isa::{CallConv, TargetFrontendConfig};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{DataDescription, Linkage, Module};
 use std::collections::HashMap;
 use std::slice;
+use target_lexicon::PointerWidth;
 
 /// The basic JIT class.
 pub struct JIT {
@@ -177,7 +179,11 @@ impl JIT {
         trans.builder.ins().return_(&[return_value]);
 
         // Tell the builder we're done with this function.
-        trans.builder.finalize();
+        trans.builder.finalize(TargetFrontendConfig {
+            default_call_conv: CallConv::AppleAarch64,
+            pointer_width: PointerWidth::U64,
+            page_size_align_log2: 12,
+        });
         Ok(())
     }
 }
@@ -320,9 +326,7 @@ impl<'a> FunctionTranslator<'a> {
 
         // Read the value of the if-else by reading the merge block
         // parameter.
-        let phi = self.builder.block_params(merge_block)[0];
-
-        phi
+        self.builder.block_params(merge_block)[0]
     }
 
     fn translate_while_loop(&mut self, condition: Expr, loop_body: Vec<Expr>) -> Value {
@@ -457,5 +461,7 @@ fn declare_variable(
     variables: &mut HashMap<String, Variable>,
     name: &str,
 ) -> Variable {
-   *variables.entry(name.into()).or_insert_with(|| builder.declare_var(int))
+    *variables
+        .entry(name.into())
+        .or_insert_with(|| builder.declare_var(int))
 }
