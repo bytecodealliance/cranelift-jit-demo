@@ -1,12 +1,10 @@
 use crate::frontend::*;
 use cranelift::codegen::ir::BlockArg;
 use cranelift::prelude::*;
-use cranelift_codegen::isa::{CallConv, TargetFrontendConfig};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{DataDescription, Linkage, Module};
 use std::collections::HashMap;
 use std::slice;
-use target_lexicon::PointerWidth;
 
 /// The basic JIT class.
 pub struct JIT {
@@ -158,6 +156,8 @@ impl JIT {
         let variables =
             declare_variables(int, &mut builder, &params, &the_return, &stmts, entry_block);
 
+        let target_config = self.module.target_config();
+
         // Now translate the statements of the function body.
         let mut trans = FunctionTranslator {
             int,
@@ -179,11 +179,7 @@ impl JIT {
         trans.builder.ins().return_(&[return_value]);
 
         // Tell the builder we're done with this function.
-        trans.builder.finalize(TargetFrontendConfig {
-            default_call_conv: CallConv::AppleAarch64,
-            pointer_width: PointerWidth::U64,
-            page_size_align_log2: 12,
-        });
+        trans.builder.finalize(target_config);
         Ok(())
     }
 }
